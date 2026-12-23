@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#245b3b">
+<title>Mi Cortadora</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#18251d;background:#f3f6f2}
+*{box-sizing:border-box}body{margin:0}header{background:#245b3b;color:white;padding:22px 18px 26px}
+header h1{margin:0;font-size:26px}header p{margin:5px 0 0;opacity:.9}
+main{max-width:650px;margin:auto;padding:16px}
+.card{background:white;border-radius:16px;padding:17px;margin:0 0 14px;box-shadow:0 2px 10px #16351b12}
+.big{font-size:34px;font-weight:750;color:#245b3b;line-height:1.15}.muted{color:#68756c;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#edf4ee;border-radius:12px;padding:13px}
+h2{font-size:18px;margin:0 0 13px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 5px}
+input{width:100%;padding:12px;border:1px solid #ccd6ce;border-radius:10px;font:inherit;background:white}
+.row{display:flex;gap:10px}.row>div{flex:1}
+button{border:0;border-radius:11px;padding:12px 15px;font:inherit;font-weight:650;cursor:pointer}
+.primary{background:#245b3b;color:white;width:100%;margin-top:13px}.secondary{background:#e8efe9;color:#245b3b}
+.danger{background:#fae9e7;color:#9b2e25;padding:8px 10px;font-size:13px}
+.record{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf0ed}
+.record:last-child{border-bottom:0}.record strong{display:block}.actions{display:flex;gap:6px}
+.progress{height:11px;background:#e7eee8;border-radius:99px;overflow:hidden;margin:10px 0}
+.progress span{display:block;height:100%;background:#4a9563;width:0}
+.notice{padding:11px;border-radius:10px;background:#fff4dc;color:#76500a;font-size:14px;margin-top:10px}
+.empty{text-align:center;color:#68756c;padding:18px 0}
+footer{text-align:center;color:#758078;font-size:12px;padding:8px 0 25px}
+</style>
+</head>
+<body>
+<header><h1>🌿 Mi Cortadora</h1><p>Registro de uso y mantenimiento</p></header>
+<main>
+<section class="card">
+ <div class="stats">
+  <div class="stat"><div class="muted">Horas acumuladas</div><div class="big" id="total">4 h 30 min</div></div>
+  <div class="stat"><div class="muted">Faltan para el servicio</div><div class="big" id="remaining">45 h 30 min</div></div>
+ </div>
+ <div class="muted" style="margin-top:14px">Progreso hacia el próximo mantenimiento (cada 50 horas)</div>
+ <div class="progress"><span id="progress"></span></div>
+ <div class="muted" id="cycle">4 h 30 min de 50 h</div>
+ <div id="alert"></div>
+</section>
+
+<section class="card">
+ <h2>Registrar uso</h2>
+ <div class="row">
+  <div><label for="date">Fecha</label><input type="date" id="date"></div>
+  <div><label for="hours">Horas</label><input type="number" id="hours" min="0" max="999" value="1" step="1"></div>
+  <div><label for="minutes">Minutos</label><input type="number" id="minutes" min="0" max="59" value="0" step="1"></div>
+ </div>
+ <button class="primary" id="save">Guardar registro</button>
+ <div class="muted" id="formmsg" style="margin-top:8px"></div>
+</section>
+
+<section class="card">
+ <h2>Historial de uso</h2>
+ <div id="records"></div>
+</section>
+
+<section class="card">
+ <h2>Mantenimiento</h2>
+ <p style="margin:0 0 8px">El aviso se activa cada 50 horas de funcionamiento.</p>
+ <button class="secondary" id="service">Registrar mantenimiento realizado</button>
+ <div class="muted" id="lastservice" style="margin-top:9px"></div>
+</section>
+
+<section class="card">
+ <h2>Respaldo de datos</h2>
+ <p class="muted">Los datos quedan guardados en este dispositivo. Exportá una copia para conservarlos si cambiás de teléfono o navegador.</p>
+ <div class="row">
+  <button class="secondary" id="export" style="flex:1">Exportar copia</button>
+  <button class="secondary" id="importBtn" style="flex:1">Importar copia</button>
+ </div>
+ <input type="file" id="importFile" accept="application/json,.json" hidden>
+</section>
+<footer>Mi Cortadora · Los datos se guardan en este dispositivo.</footer>
+</main>
+<script>
+const KEY='miCortadoraDataV1';
+const initial={records:[{id:1,date:'2026-12-19',minutes:180},{id:2,date:'2026-12-20',minutes:90}],serviceAt:0,lastService:null};
+let data;
+try{data=JSON.parse(localStorage.getItem(KEY))||initial}catch(e){data=initial}
+function saveData(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function fmt(min){let h=Math.floor(min/60),m=min%60;return `${h} h${m?' '+m+' min':''}`}
+function total(){return data.records.reduce((s,r)=>s+r.minutes,0)}
+function dateToday(){return new Date().toLocaleDateString('en-CA')}
+document.getElementById('date').value=dateToday();
+function render(){
+ const t=total(), since=Math.max(0,t-data.serviceAt), rem=50*60-(since%(50*60));
+ document.getElementById('total').textContent=fmt(t);
+ document.getElementById('remaining').textContent=fmt(rem===3000?0:rem);
+ const pct=((since%(3000))/3000)*100;
+ document.getElementById('progress').style.width=pct+'%';
+ document.getElementById('cycle').textContent=fmt(since%3000)+' de 50 h';
+ document.getElementById('alert').innerHTML=since>0 && since%3000===0?'<div class="notice">¡Llegaste a las 50 horas! Corresponde realizar el mantenimiento.</div>':'';
+ const sorted=[...data.records].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ document.getElementById('records').innerHTML=sorted.length?sorted.map(r=>`<div class="record"><div><strong>${new Date(r.date+'T12:00:00').toLocaleDateString('es-AR')}</strong><span class="muted">${fmt(r.minutes)}</span></div><div class="actions"><button class="secondary" onclick="editRecord(${r.id})">Editar</button><button class="danger" onclick="deleteRecord(${r.id})">Borrar</button></div></div>`).join(''):'<div class="empty">Todavía no hay registros.</div>';
+ document.getElementById('lastservice').textContent=data.lastService?'Último mantenimiento registrado: '+new Date(data.lastService+'T12:00:00').toLocaleDateString('es-AR'):'Todavía no registraste un mantenimiento.';
+}
+document.getElementById('save').onclick=()=>{
+ const date=document.getElementById('date').value,h=Number(document.getElementById('hours').value),m=Number(document.getElementById('minutes').value);
+ if(!date||!Number.isInteger(h)||!Number.isInteger(m)||h<0||m<0||m>59||h*60+m<=0){document.getElementById('formmsg').textContent='Ingresá una fecha y una duración válida.';return}
+ data.records.push({id:Date.now(),date,minutes:h*60+m});document.getElementById('hours').value=1;document.getElementById('minutes').value=0;document.getElementById('formmsg').textContent='Registro guardado.';saveData();
+};
+window.deleteRecord=id=>{if(confirm('¿Borrar este registro?')){data.records=data.records.filter(r=>r.id!==id);saveData()}};
+window.editRecord=id=>{const r=data.records.find(x=>x.id===id);if(!r)return;let d=prompt('Fecha (AAAA-MM-DD)',r.date);if(d===null)return;let v=prompt('Duración en minutos',r.minutes);if(v===null)return;let n=Number(v);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isInteger(n)||n<=0){alert('Datos no válidos.');return}r.date=d;r.minutes=n;saveData()};
+document.getElementById('service').onclick=()=>{if(confirm('¿Confirmás que realizaste el mantenimiento? Se reiniciará el contador del próximo servicio.')){data.serviceAt=total();data.lastService=dateToday();saveData()}};
+document.getElementById('export').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mi-cortadora-respaldo.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x.records))throw Error();data=x;saveData();alert('Copia importada correctamente.')}catch(err){alert('No se pudo importar ese archivo.')}e.target.value=''};
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>

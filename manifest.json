@@ -1,0 +1,9 @@
+{
+  "name": "Mi Cortadora",
+  "short_name": "Cortadora",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f2",
+  "theme_color": "#245b3b",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
